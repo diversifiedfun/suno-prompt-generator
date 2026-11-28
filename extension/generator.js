@@ -184,6 +184,28 @@ export function normalize(obj, instrumental = false) {
   };
 }
 
+const MODELS_URL = "https://api.anthropic.com/v1/models";
+
+// One cheap, free GET to check an API key. Resolves with a small outcome object
+// and never throws; the key and response bodies are never returned.
+export async function testApiKey(apiKey, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(MODELS_URL, {
+      method: "GET",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": ANTHROPIC_VERSION,
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+    });
+    if (res.ok) return { ok: true };
+    if (res.status === 401) return { ok: false, reason: "invalid" };
+    return { ok: false, reason: "http", status: res.status };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
+}
+
 async function callClaude(apiKey, model, userMessage, strict) {
   const messages = [{ role: "user", content: userMessage }];
   if (strict) messages.push({ role: "assistant", content: "{" });

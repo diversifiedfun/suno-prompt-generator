@@ -126,6 +126,22 @@ export async function getAllGenerations() {
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
+// Pure: the uiState that results from loading a history entry back into the
+// Vibe tab, so a reopen restores it (not just the DOM). Never mutates its args.
+export function uiStateForLoadedGeneration(uiState, entry) {
+  return {
+    ...uiState,
+    gen: {
+      ...(uiState && uiState.gen),
+      input: entry.input || "",
+      subject: entry.subject || "",
+      instrumental: Boolean(entry.instrumental),
+      mode: entry.mode,
+      result: entry.result,
+    },
+  };
+}
+
 export async function deleteGeneration(id) {
   await storageRemove([`genhist_${id}`]);
 }

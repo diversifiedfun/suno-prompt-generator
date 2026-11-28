@@ -126,7 +126,6 @@
         <summary>❔ How this works</summary>
         <p>Describe a scene or feeling ("rainy drive, someone left"), or switch to <strong>Artist</strong> and name a reference (it uses the *sound*, never the name). Add <strong>what it's about</strong> to get real lyrics. <strong>Generate</strong> writes a full Suno prompt — title, style, exclude, BPM, and lyrics. Needs your API key (⚙ Settings).</p>
         <p class="hint">Paste needs a suno.com tab — logged in, on Create → Custom mode.</p>
-        <p class="hint">Chrome briefly shows a "debugging" banner while it nudges Suno's sliders — that's expected.</p>
       </details>
       <details id="vibe-saved" class="tab-help">
         <summary>📎 Saved vibes</summary>
@@ -167,8 +166,9 @@
         <button class="btn primary" id="gen-submit">Generate</button>
         <button class="btn" id="gen-save-vibe">Save vibe</button>
       </div>
-      <div id="gen-save-status" class="settings-status"></div>
-      <div id="gen-loading" class="loading hidden">Generating…</div>
+      <div id="gen-save-status" class="settings-status" aria-live="polite"></div>
+      <p class="hint">Pasting also sets Suno's sliders. Chrome briefly shows a "started debugging" banner while it does that; it's expected.</p>
+      <div id="gen-loading" class="loading hidden" aria-live="polite">Generating…</div>
       <div id="gen-results" class="gen-results hidden"></div>
     </section>
 
@@ -275,7 +275,7 @@
       </div>
       <div id="set-stage-b" class="hidden"></div>
       <div id="set-stage-c" class="hidden"></div>
-      <div id="set-status" class="settings-status"></div>
+      <div id="set-status" class="settings-status" aria-live="polite"></div>
     </section>
 
     <!-- Album tab -->
@@ -342,7 +342,7 @@
       </div>
       <div id="album-stage-b" class="hidden"></div>
       <div id="album-stage-c" class="hidden"></div>
-      <div id="album-status" class="settings-status"></div>
+      <div id="album-status" class="settings-status" aria-live="polite"></div>
     </section>
 
     <!-- WAV tab -->
@@ -360,7 +360,7 @@
         <input type="text" id="wav-url" placeholder="https://suno.com/playlist/2b2f6c3a-1234-4a5b-9c8d-1234567890ab" autocomplete="off" />
       </div>
       <button class="btn primary block" id="wav-start">Download playlist</button>
-      <div id="wav-status" class="settings-status"></div>
+      <div id="wav-status" class="settings-status" aria-live="polite"></div>
       <div id="wav-list"></div>
     </section>
 
@@ -379,8 +379,11 @@
         <span class="ic">!</span>
         <span>Your key is stored locally in this browser only and sent only to Anthropic. Don't use on shared computers.</span>
       </div>
-      <button class="btn primary" id="settings-save">Save settings</button>
-      <div id="settings-status" class="settings-status"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="settings-save">Save settings</button>
+        <button class="btn" id="settings-test">Test key</button>
+      </div>
+      <div id="settings-status" class="settings-status" aria-live="polite"></div>
 
       <details id="settings-help" class="tab-help" style="margin-top:18px">
         <summary>❔ Getting started &amp; help</summary>

@@ -158,6 +158,19 @@ export async function getSettings() {
   };
 }
 
+// Advisory format check for the Anthropic key. Never blocks a save — the format
+// may change — it only lets the panel say so. Never echoes the key.
+export function checkApiKey(key) {
+  const trimmed = String(key ?? "").trim();
+  if (!trimmed) return { level: "empty" };
+  if (trimmed.startsWith("sk-ant-")) return { level: "ok" };
+  return {
+    level: "warn",
+    message:
+      "This doesn't look like an Anthropic key (they start with sk-ant-). Saved anyway.",
+  };
+}
+
 export async function setSettings(patch) {
   const current = await getSettings();
   // Spread so callers can update one field without clobbering the other
