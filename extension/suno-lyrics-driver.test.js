@@ -290,3 +290,43 @@ describe("verification bounds", () => {
     expect(r.error).toMatch(/left over/);
   });
 });
+
+// #19 — the leftover-paste failure told the user to "clear the box and retry"
+// while they are looking at the side panel, not Suno. The message they end up
+// reading (collectPasteProblems -> pasteProblemsMessage, the route all three
+// paste paths use) has to say WHERE the box is.
+describe("leftover-paste advice names where to fix it (#19)", () => {
+  it("points at the Lyrics box on Suno's Create page", async () => {
+    const api = makeApi({
+      geo: { x: 1, y: 2, existing: LYRIC.length },
+      readBack: LYRIC + "\n" + LYRIC, // select-all+delete failed; concatenated
+    });
+    const problems = await collectPasteProblems(
+      1,
+      { ok: true, needsTrustedInput: true },
+      LYRIC,
+      api,
+    );
+    expect(problems.length).toBe(1);
+    const msg = pasteProblemsMessage(problems);
+    expect(msg).toMatch(/suno/i);
+    expect(msg).toMatch(/create/i);
+    expect(msg).toMatch(/lyrics/i);
+    expect(msg).not.toContain("clear the box and retry");
+  });
+
+  // Flattened line breaks are a write defect, not leftovers: telling the user
+  // to clear anything would send them the wrong way.
+  it("gives no clear-the-box advice when the line breaks were stripped", async () => {
+    const api = makeApi({ readBack: LYRIC.replace(/\n/g, "") });
+    const problems = await collectPasteProblems(
+      1,
+      { ok: true, needsTrustedInput: true },
+      LYRIC,
+      api,
+    );
+    const msg = pasteProblemsMessage(problems);
+    expect(msg).toMatch(/line breaks/);
+    expect(msg).not.toMatch(/clear|left over|previous paste|delete it/i);
+  });
+});

@@ -22,6 +22,9 @@
 
 // Ordered candidates for Suno's rich lyrics editor. Class first (what the live
 // DOM uses today), then structural fallbacks so a class rename doesn't kill it.
+// NOTE: a second copy of this list lives in extension/suno-fill.js (a classic
+// content script, which cannot import this module). extension/suno-fill.test.js
+// fails if the two lists drift, so edit both together.
 export const LYRICS_EDITABLE_SELECTORS = [
   ".lyrics-editor-content[contenteditable='true']",
   ".lyrics-editor-content",
@@ -290,8 +293,9 @@ export async function driveSunoLyrics(tabId, lyrics, api = chrome) {
         reasons.push(`lost their line breaks (${gotLines}/${wantLines} lines)`);
       if (!notTooMuch)
         reasons.push(
-          `left over from a previous paste (${got.length} chars present, ` +
-            `expected ${want.length}) — clear the box and retry`,
+          `left over from the previous paste (${got.length} chars present, ` +
+            `expected ${want.length}). On Suno's Create page, clear the ` +
+            `Lyrics box, then paste again`,
         );
       if (!longEnough)
         reasons.push(`landed short (${got.length}/${want.length} chars)`);

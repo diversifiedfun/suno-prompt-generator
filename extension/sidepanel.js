@@ -59,6 +59,7 @@ import {
   copyAndFlash,
   safeHref,
   filterSelectOptions,
+  appendRetryButton,
 } from "./dom-utils.js";
 import { driveSunoSliders, sliderPasteMessage } from "./suno-slider-driver.js";
 import {
@@ -1304,6 +1305,8 @@ async function pasteVibeIntoSuno(result, statusEl) {
     setStatus(
       pasteProblemsMessage(problems) + sliderPasteMessage(sliderResult, values),
     );
+    if (problems.length)
+      appendRetryButton(statusEl, () => pasteVibeIntoSuno(result, statusEl));
   } else {
     setStatus((resp && resp.error) || "Couldn't fill Suno's fields.");
   }
