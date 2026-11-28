@@ -1,7 +1,12 @@
 // set-tab.js — the Set (multi-track playlist) tab controller. Split out of
 // sidepanel.js so the guided-intake UI lives in a focused module. Owns stages
 // A (intake), B (arc gate) and C (tracks + journey strip).
-import { el, copyAndFlash, filterSelectOptions } from "./dom-utils.js";
+import {
+  el,
+  copyAndFlash,
+  filterSelectOptions,
+  appendRetryButton,
+} from "./dom-utils.js";
 import {
   collectPasteProblems,
   pasteProblemsMessage,
@@ -1232,6 +1237,8 @@ async function pasteIntoSuno(track, index) {
     $set("set-status").textContent =
       pasteProblemsMessage(problems) +
       `Pasted track ${index + 1} into Suno — hit Create there, then Paste next.`;
+    if (problems.length)
+      appendRetryButton($set("set-status"), () => pasteIntoSuno(track, index));
     chrome.tabs.update(tabId, { active: true });
     const s = await getSet(currentSetId);
     const tracks = s.tracks.map((tt, idx) =>
