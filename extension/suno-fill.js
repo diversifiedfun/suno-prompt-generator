@@ -21,6 +21,10 @@ const LYRICS_SELECTORS = [
   'textarea[placeholder*="lyrics" i]',
   'textarea[aria-label*="lyrics" i]',
 ];
+// NOTE: a second copy of LYRICS_EDITABLE_SELECTORS lives in
+// extension/suno-lyrics-driver.js (exported). This file is a classic content
+// script and cannot import it. extension/suno-fill.test.js fails if the two
+// lists drift, so edit both together.
 // 2026-09-01: Suno replaced the lyrics <textarea> with a rich contenteditable.
 // None of the textarea selectors above match any more. A contenteditable cannot
 // be written with the native value setter — it needs trusted CDP input, which a
@@ -72,9 +76,29 @@ function setNativeValue(el, value) {
 // trusted gesture. Those are driven from the side panel via the chrome.debugger
 // (CDP) path in suno-slider-driver.js, after this text fill completes.
 
+// Suno's logged-out landing page has a mini-widget whose style box is
+// `tag-input-textarea`. Judge the matched ELEMENT, not which selector hit: the
+// widget can also be reached through the generic placeholder fallbacks.
+// An element inside the logged-in Create form is never the landing widget, even
+// if Suno reuses the same test id there.
+function isLandingWidget(el) {
+  return (
+    el.getAttribute("data-testid") === "tag-input-textarea" &&
+    !el.closest('[data-testid="create-form-styles-wrapper"]')
+  );
+}
+
 function sunoFillHandler(msg, _sender, sendResponse) {
   if (msg.type !== "suno-fill") return;
   const styleEl = findField(STYLE_SELECTORS);
+  if (styleEl && isLandingWidget(styleEl)) {
+    sendResponse({
+      ok: false,
+      error:
+        "This looks like Suno's logged-out home page. Log in, open Create, switch to Custom, then paste again.",
+    });
+    return true;
+  }
   const lyricsEl = findField(LYRICS_SELECTORS);
   if (!styleEl) {
     sendResponse({

@@ -30,6 +30,16 @@ export async function copyAndFlash(btn, text) {
   }
 }
 
+// Append one "Retry paste" button to a status element (no duplicates on repeat
+// calls). Call AFTER the status text is set; assigning textContent clears it.
+export function appendRetryButton(statusEl, onRetry) {
+  if (!statusEl || statusEl.querySelector(".paste-retry")) return;
+  const btn = el("button", "btn paste-retry", "Retry paste");
+  btn.type = "button";
+  btn.addEventListener("click", onRetry);
+  statusEl.appendChild(btn);
+}
+
 // Guard sourceUrl — only http/https hrefs allowed to prevent javascript: injection.
 export function safeHref(url) {
   try {

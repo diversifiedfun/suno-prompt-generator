@@ -55,6 +55,21 @@ export function trackFilename(index, total, title) {
   return `${nn} - ${safeTitle}.wav`;
 }
 
+// The Error to throw when a wav_file response means "stop", or null when the
+// poll loop should carry on. 401 = session gone; 402/403 = Suno refused the
+// download (the cause — plan vs monthly cap — isn't knowable from the status).
+export function wavFetchError(status) {
+  if (status === 401) {
+    return new Error("Suno session expired — reload suno.com and try again.");
+  }
+  if (status === 402 || status === 403) {
+    return new Error(
+      `Suno refused the WAV download (HTTP ${status}). WAV downloads need a paid Suno plan and count toward its monthly limit; check suno.com/account.`,
+    );
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Suno API + chrome integration — not unit-tested (no browser in vitest);
 // exercised by a real download run against Molly's own Suno session.
@@ -211,9 +226,8 @@ async function fetchWavPayload(clipId, getToken) {
     {},
     getToken,
   );
-  if (res.status === 401) {
-    throw new Error("Suno session expired — reload suno.com and try again.");
-  }
+  const refusal = wavFetchError(res.status);
+  if (refusal) throw refusal;
   if (!res.ok) return null;
   const contentType = res.headers.get("content-type") || "";
   if (contentType.includes("audio")) {

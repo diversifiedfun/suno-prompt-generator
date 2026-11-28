@@ -42,6 +42,9 @@
     <button class="tab-btn" data-tab="album" role="tab" aria-selected="false" aria-controls="tab-album">
       <span class="tab-emoji" aria-hidden="true">💿</span><span class="tab-label">Album</span>
     </button>
+    <button class="tab-btn" data-tab="wav" role="tab" aria-selected="false" aria-controls="tab-wav">
+      <span class="tab-emoji" aria-hidden="true">⬇</span><span class="tab-label">WAV</span>
+    </button>
     <div class="tab-divider" role="presentation" aria-hidden="true"></div>
     <button class="tab-btn" data-tab="library" role="tab" aria-selected="false" aria-controls="tab-library">
       <span class="tab-emoji" aria-hidden="true">📚</span><span class="tab-label">Library</span>
@@ -53,7 +56,7 @@
 
   <div id="first-run-banner" class="first-run hidden" role="note">
     <div class="first-run-body">
-      <strong>👋 New here?</strong> To write real songs you'll need two free-to-start things:
+      <strong>👋 New here?</strong> To write real songs you'll need two pay-as-you-go (~pennies) things:
       an <strong>Anthropic API key</strong> (~2 min) and a <strong>Suno account with credits</strong>.
       <button type="button" id="first-run-key" class="linklike">Set your key →</button>
     </div>
@@ -135,20 +138,19 @@
       <details class="tab-help">
         <summary>❔ How this works</summary>
         <p>Describe a scene or feeling ("rainy drive, someone left"), or switch to <strong>Artist</strong> and name a reference (it uses the *sound*, never the name). Add <strong>what it's about</strong> to get real lyrics. <strong>Generate</strong> writes a full Suno prompt — title, style, exclude, BPM, and lyrics. Needs your API key (⚙ Settings).</p>
+        <p class="hint">Paste needs a suno.com tab — logged in, on Create → Custom mode.</p>
       </details>
       <details id="vibe-saved" class="tab-help">
         <summary>📎 Saved vibes</summary>
         <div id="vibe-saved-list"></div>
       </details>
-      <div class="field">
-        <label for="gen-input">Describe your vibe or artist reference</label>
-        <textarea id="gen-input" rows="3" placeholder="e.g. late night drive, melancholy…"></textarea>
-        <div id="gen-suggest" class="suggest hidden" role="listbox" aria-label="Suggestions"></div>
-      </div>
-      <div class="field">
-        <label for="gen-subject">What's it about? <span class="hint">(optional — writes real lyrics)</span></label>
-        <textarea id="gen-subject" rows="2" placeholder="e.g. driving home after a breakup…"></textarea>
-      </div>
+      <details id="gen-history" class="tab-help">
+        <summary>🕘 Recent generations</summary>
+        <div id="gen-history-list"></div>
+        <div class="btn-row">
+          <button class="btn" id="gen-history-clear">Clear all</button>
+        </div>
+      </details>
       <div class="mode-toggle" role="group" aria-label="Generation mode">
         <button class="mode-btn active" data-mode="vibe" id="mode-vibe">Vibe</button>
         <button class="mode-btn" data-mode="artist" id="mode-artist">Artist</button>
@@ -157,12 +159,29 @@
         <span class="ic">!</span>
         <span>Artist mode outputs descriptors only — never the artist's name (Suno policy).</span>
       </div>
+      <div class="field">
+        <label for="gen-input" id="gen-input-label">Describe a vibe or feeling</label>
+        <textarea id="gen-input" rows="3" placeholder="e.g. late night drive, melancholy…"></textarea>
+        <div id="gen-suggest" class="suggest hidden" role="listbox" aria-label="Suggestions"></div>
+      </div>
+      <div class="field">
+        <label for="gen-subject">What's it about? <span class="hint">(optional — writes real lyrics)</span></label>
+        <textarea id="gen-subject" rows="2" placeholder="e.g. driving home after a breakup…"></textarea>
+      </div>
+      <div class="field">
+        <label for="gen-instrumental">
+          <input type="checkbox" id="gen-instrumental" />
+          Instrumental (no vocals)
+          <span class="hint">(writes structure only — no lyrics, no vocal gender)</span>
+        </label>
+      </div>
       <div class="btn-row">
         <button class="btn primary" id="gen-submit">Generate</button>
         <button class="btn" id="gen-save-vibe">Save vibe</button>
       </div>
-      <div id="gen-save-status" class="settings-status"></div>
-      <div id="gen-loading" class="loading hidden">Generating…</div>
+      <div id="gen-save-status" class="settings-status" aria-live="polite"></div>
+      <p class="hint">Pasting also sets Suno's sliders. Chrome briefly shows a "started debugging" banner while it does that; it's expected.</p>
+      <div id="gen-loading" class="loading hidden" aria-live="polite">Generating…</div>
       <div id="gen-results" class="gen-results hidden"></div>
     </section>
 
@@ -182,65 +201,94 @@
           <div id="set-mysets-list"></div>
         </details>
 
-        <label class="field-label" for="set-vibe-text">✨ Set vibe <span class="hint">(optional — describe the whole set, or load a saved vibe. Or just pick a preset below.)</span></label>
-        <div id="set-vibe-saved" class="chips"></div>
-        <textarea id="set-vibe-text" rows="2" placeholder="e.g. sunset rooftop, warm and hypnotic…"></textarea>
+        <!-- Guided intake: one question per screen (see set-tab.js wizard controller). -->
+        <div class="wiz" id="set-wiz">
+          <div class="wiz-dots" id="set-wiz-dots" aria-hidden="true"></div>
 
-        <p class="section-head step-head"><span class="step-num">1</span><span class="step-label">Pick an occasion <span class="hint">(preset)</span></span></p>
-        <div id="set-occasions"><!-- cards injected --></div>
+          <!-- Step 1 — Occasion (required) -->
+          <section class="wiz-step" data-step="0">
+            <p class="wiz-q">What's the occasion?</p>
+            <p class="wiz-hint">Pick one — it sets the whole energy arc.</p>
+            <div id="set-occasions"><!-- cards injected --></div>
+          </section>
 
-        <p class="section-head step-head"><span class="step-num">2</span><span class="step-label">How long?</span></p>
-        <div class="length-dials">
-          <div class="dial-group">
-            <span class="dial-group-label">Total runtime</span>
-            <div class="dial" id="set-runtime" role="group" aria-label="Runtime">
-              <button type="button" class="dial-btn" data-min="30">30 min</button>
-              <button type="button" class="dial-btn active" data-min="60">1 hour</button>
-              <button type="button" class="dial-btn" data-min="120">2 hours</button>
-              <button type="button" class="dial-btn" data-min="custom">Custom</button>
-              <input type="number" id="set-runtime-custom" class="hidden" min="5" max="600" placeholder="minutes" />
+          <!-- Step 2 — Length -->
+          <section class="wiz-step" data-step="1" hidden>
+            <p class="wiz-q">How long?</p>
+            <p class="wiz-hint">We'll work out the track count for you.</p>
+            <div class="length-dials">
+              <div class="dial-group">
+                <span class="dial-group-label">Total runtime</span>
+                <div class="dial" id="set-runtime" role="group" aria-label="Runtime">
+                  <button type="button" class="dial-btn" data-min="30">30 min</button>
+                  <button type="button" class="dial-btn active" data-min="60">1 hour</button>
+                  <button type="button" class="dial-btn" data-min="120">2 hours</button>
+                  <button type="button" class="dial-btn" data-min="custom">Custom</button>
+                  <input type="number" id="set-runtime-custom" class="hidden" min="5" max="600" placeholder="minutes" />
+                </div>
+              </div>
+              <div class="dial-group">
+                <span class="dial-group-label">Track style</span>
+                <div class="dial" id="set-tracklen" role="group" aria-label="Track length">
+                  <button type="button" class="dial-btn active" data-len="standard">Standard</button>
+                  <button type="button" class="dial-btn" data-len="extended">Extended</button>
+                  <button type="button" class="dial-btn" data-len="dj-long">DJ-Long</button>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="dial-group">
-            <span class="dial-group-label">Track style</span>
-            <div class="dial" id="set-tracklen" role="group" aria-label="Track length">
-              <button type="button" class="dial-btn active" data-len="standard">Standard</button>
-              <button type="button" class="dial-btn" data-len="extended">Extended</button>
-              <button type="button" class="dial-btn" data-len="dj-long">DJ-Long</button>
-            </div>
+            <p id="set-credit-est" class="credit-est"></p>
+          </section>
+
+          <!-- Step 3 — The sound -->
+          <section class="wiz-step" data-step="2" hidden>
+            <p class="wiz-q">Describe the vibe</p>
+            <p class="wiz-hint">Tap the pink words to change them.</p>
+            <p id="set-madlib" class="madlib"><!-- sentence injected --></p>
+            <div id="set-madlib-chips" class="chips"></div>
+
+            <label class="field-label" for="set-feelings-text">💭 Feelings / mood <span class="hint">(how it should feel — colors the sound, not the words)</span></label>
+            <div id="set-feelings-chips" class="chips"></div>
+            <input type="text" id="set-feelings-text" placeholder="e.g. dreamy, hypnotic, warm…" autocomplete="off" />
+
+            <details id="set-vibe-more">
+              <summary>＋ Add your own words <span class="hint">(optional)</span></summary>
+              <div id="set-vibe-saved" class="chips"></div>
+              <textarea id="set-vibe-text" rows="2" placeholder="e.g. sunset rooftop, warm and hypnotic…"></textarea>
+            </details>
+          </section>
+
+          <!-- Step 4 — Words (optional) + build -->
+          <section class="wiz-step" data-step="3" hidden>
+            <p class="wiz-q">Want words? <span class="wiz-opt">(optional)</span></p>
+            <p class="wiz-hint">Leave blank for an instrumental set — or give the lyrics a theme.</p>
+            <div id="set-theme-chips" class="chips"></div>
+            <input type="text" id="set-theme-text" placeholder="e.g. water &amp; depth, shipping at 2am…" autocomplete="off" />
+            <p id="set-lyric-warn" class="warn amber hidden"></p>
+
+            <details id="set-finetune">
+              <summary>▸ Fine-tune <span class="hint">(optional)</span></summary>
+              <label class="field-label" for="set-genre-select">Genres <span class="hint">(drive the sound)</span></label>
+              <input type="text" id="set-genre-filter" class="genre-filter" placeholder="Filter genres…" autocomplete="off" />
+              <select id="set-genre-select"></select>
+              <div id="set-genre-chips" class="chips"></div>
+              <label class="field-label" for="set-count-override">Exact track count <span class="hint">(overrides length math)</span></label>
+              <input type="number" id="set-count-override" min="3" max="60" placeholder="auto" />
+              <div id="set-subchoices"></div>
+            </details>
+
+            <button class="btn primary block" id="set-plan">🎧 Build my set</button>
+          </section>
+
+          <div class="wiz-nav">
+            <button class="btn ghost" id="set-wiz-back" type="button">← Back</button>
+            <span class="wiz-count" id="set-wiz-count"></span>
+            <button class="btn primary" id="set-wiz-next" type="button">Next →</button>
           </div>
         </div>
-        <p id="set-credit-est" class="credit-est"></p>
-
-        <p class="section-head step-head"><span class="step-num">3</span><span class="step-label">Fill in the blank</span></p>
-        <p id="set-madlib" class="madlib"><!-- sentence injected --></p>
-        <div id="set-madlib-chips" class="chips"></div>
-
-        <label class="field-label" for="set-feelings-text">💭 Feelings / mood <span class="hint">(how it should feel — colors the sound, not the words)</span></label>
-        <div id="set-feelings-chips" class="chips"></div>
-        <input type="text" id="set-feelings-text" placeholder="e.g. dreamy, hypnotic, warm…" autocomplete="off" />
-
-        <label class="field-label" for="set-theme-text">✍️ Lyrics theme <span class="hint">(optional — what the words are about)</span></label>
-        <div id="set-theme-chips" class="chips"></div>
-        <input type="text" id="set-theme-text" placeholder="e.g. water &amp; depth, shipping at 2am…" autocomplete="off" />
-        <p id="set-lyric-warn" class="warn amber hidden"></p>
-
-        <details id="set-finetune">
-          <summary>▸ Fine-tune (optional)</summary>
-          <label class="field-label" for="set-genre-select">Genres <span class="hint">(drive the sound)</span></label>
-          <input type="text" id="set-genre-filter" class="genre-filter" placeholder="Filter genres…" autocomplete="off" />
-          <select id="set-genre-select"></select>
-          <div id="set-genre-chips" class="chips"></div>
-          <label class="field-label" for="set-count-override">Exact track count <span class="hint">(overrides length math)</span></label>
-          <input type="number" id="set-count-override" min="3" max="60" placeholder="auto" />
-          <div id="set-subchoices"></div>
-        </details>
-
-        <button class="btn primary" id="set-plan">Build my set</button>
       </div>
       <div id="set-stage-b" class="hidden"></div>
       <div id="set-stage-c" class="hidden"></div>
-      <div id="set-status" class="settings-status"></div>
+      <div id="set-status" class="settings-status" aria-live="polite"></div>
     </section>
 
     <!-- Album tab -->
@@ -259,33 +307,74 @@
           <div id="album-mine-list"></div>
         </details>
 
-        <label class="field-label" for="album-seed">✨ Seed <span class="hint">(a vibe or an artist — the album's DNA)</span></label>
-        <div id="album-seed-saved" class="chips"></div>
-        <textarea id="album-seed" rows="2" placeholder="e.g. late night neon drive, warm and hypnotic…"></textarea>
-        <div id="album-seed-suggest" class="suggest hidden" role="listbox" aria-label="Suggestions"></div>
-        <div class="mode-toggle" role="group" aria-label="Seed mode">
-          <button class="mode-btn active" data-amode="vibe" id="album-mode-vibe" type="button">Vibe</button>
-          <button class="mode-btn" data-amode="artist" id="album-mode-artist" type="button">Artist</button>
-        </div>
-        <div id="album-artist-note" class="warn amber hidden">
-          <span class="ic">!</span>
-          <span>Artist seed is decomposed into descriptors — never the artist's name (Suno policy).</span>
-        </div>
+        <!-- Guided intake: one question per screen (see album-tab.js wizard controller). -->
+        <div class="wiz" id="album-wiz">
+          <div class="wiz-dots" id="album-wiz-dots" aria-hidden="true"></div>
 
-        <p class="field-label">Album type</p>
-        <div class="mode-toggle" role="group" aria-label="Album type">
-          <button class="mode-btn active" data-atype="cohesive" id="album-type-cohesive" type="button">Cohesive record</button>
-          <button class="mode-btn" data-atype="concept" id="album-type-concept" type="button">Concept album</button>
+          <!-- Step 1 — Seed (required) -->
+          <section class="wiz-step" data-step="0">
+            <p class="wiz-q">What's the album's DNA?</p>
+            <p class="wiz-hint">A vibe, or an artist whose sound you want. Everything else builds from this.</p>
+            <div class="mode-toggle" role="group" aria-label="Seed mode">
+              <button class="mode-btn active" data-amode="vibe" id="album-mode-vibe" type="button">Vibe</button>
+              <button class="mode-btn" data-amode="artist" id="album-mode-artist" type="button">Artist</button>
+            </div>
+            <div id="album-seed-saved" class="chips"></div>
+            <textarea id="album-seed" rows="2" placeholder="e.g. late night neon drive, warm and hypnotic…"></textarea>
+            <div id="album-seed-suggest" class="suggest hidden" role="listbox" aria-label="Suggestions"></div>
+            <div id="album-artist-note" class="warn amber hidden">
+              <span class="ic">!</span>
+              <span>Artist seed is decomposed into descriptors — never the artist's name (Suno policy).</span>
+            </div>
+          </section>
+
+          <!-- Step 2 — Album type -->
+          <section class="wiz-step" data-step="1" hidden>
+            <p class="wiz-q">What kind of album?</p>
+            <p class="wiz-hint">Cohesive = varied songs, one sound. Concept = one story across the tracks.</p>
+            <div class="mode-toggle" role="group" aria-label="Album type">
+              <button class="mode-btn active" data-atype="cohesive" id="album-type-cohesive" type="button">Cohesive record</button>
+              <button class="mode-btn" data-atype="concept" id="album-type-concept" type="button">Concept album</button>
+            </div>
+          </section>
+
+          <!-- Step 3 — Tracks + build -->
+          <section class="wiz-step" data-step="2" hidden>
+            <p class="wiz-q">How many tracks?</p>
+            <p class="wiz-hint">A typical record runs 8–12.</p>
+            <input type="number" id="album-count" min="3" max="20" value="10" />
+            <button class="btn primary block" id="album-plan">💿 Build album</button>
+          </section>
+
+          <div class="wiz-nav">
+            <button class="btn ghost" id="album-wiz-back" type="button">← Back</button>
+            <span class="wiz-count" id="album-wiz-count"></span>
+            <button class="btn primary" id="album-wiz-next" type="button">Next →</button>
+          </div>
         </div>
-
-        <label class="field-label" for="album-count">How many tracks</label>
-        <input type="number" id="album-count" min="3" max="20" value="10" />
-
-        <button class="btn primary" id="album-plan">Build album</button>
       </div>
       <div id="album-stage-b" class="hidden"></div>
       <div id="album-stage-c" class="hidden"></div>
-      <div id="album-status" class="settings-status"></div>
+      <div id="album-status" class="settings-status" aria-live="polite"></div>
+    </section>
+
+    <!-- WAV tab -->
+    <section id="tab-wav" class="tab-panel hidden" role="tabpanel">
+      <div class="panel-title">
+        <h2>⬇ Download as WAV</h2>
+        <p class="panel-sub">Grab a whole playlist as numbered WAV files.</p>
+      </div>
+      <details class="tab-help">
+        <summary>❔ How this works</summary>
+        <p>Paste a Suno <strong>playlist URL</strong> (or its id). Needs an open, logged-in <strong>suno.com</strong> tab and <strong>Suno Pro</strong> — WAV export is a Pro feature. Tracks download in playlist order into a folder named after the playlist: <code>01 - First Title.wav</code>, <code>02 - Second Title.wav</code>…</p>
+      </details>
+      <div class="field">
+        <label class="field-label" for="wav-url">Playlist URL or id</label>
+        <input type="text" id="wav-url" placeholder="https://suno.com/playlist/2b2f6c3a-1234-4a5b-9c8d-1234567890ab" autocomplete="off" />
+      </div>
+      <button class="btn primary block" id="wav-start">Download playlist</button>
+      <div id="wav-status" class="settings-status" aria-live="polite"></div>
+      <div id="wav-list"></div>
     </section>
 
     <!-- Settings tab -->
@@ -293,6 +382,7 @@
       <div class="field">
         <label for="settings-apikey">Anthropic API key</label>
         <input type="password" id="settings-apikey" placeholder="sk-ant-…" autocomplete="off" />
+        <p class="hint">Get a key at platform.claude.com/settings/keys</p>
       </div>
       <div class="field">
         <label for="settings-model">Model</label>
@@ -302,10 +392,13 @@
         <span class="ic">!</span>
         <span>Your key is stored locally in this browser only and sent only to Anthropic. Don't use on shared computers.</span>
       </div>
-      <button class="btn primary" id="settings-save">Save settings</button>
-      <div id="settings-status" class="settings-status"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="settings-save">Save settings</button>
+        <button class="btn" id="settings-test">Test key</button>
+      </div>
+      <div id="settings-status" class="settings-status" aria-live="polite"></div>
 
-      <details class="tab-help" style="margin-top:18px">
+      <details id="settings-help" class="tab-help" style="margin-top:18px">
         <summary>❔ Getting started &amp; help</summary>
         <p><strong>Get a key (~2 min):</strong> go to platform.claude.com → sign in → add credits (pay-as-you-go, ~a few cents per set) → open platform.claude.com/settings/keys → <strong>Create Key</strong> → copy the <code>sk-ant-…</code> value → paste above → Save. Stored only in this browser, sent only to Anthropic — don't use a shared computer.</p>
         <p><strong>No key?</strong> The Vibe and Set tabs fall back to a built-in library (you'll see a note). Build and Library work fully without a key.</p>

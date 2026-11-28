@@ -2,7 +2,7 @@
 // album from a vibe/artist (or a saved vibe / library song), plan the tracklist,
 // then generate + copy/paste each track. Mirrors set-tab's staged flow but with
 // no energy arc. Stages: A (seed), B (tracklist), C (generated tracks).
-import { el, copyAndFlash } from "./dom-utils.js";
+import { el, copyAndFlash, appendRetryButton } from "./dom-utils.js";
 import {
   createAlbum,
   getAllAlbums,
@@ -537,6 +537,8 @@ async function pasteAlbumTrack(track) {
     setStatus(
       pasteProblemsMessage(problems) + sliderPasteMessage(sliderResult, values),
     );
+    if (problems.length)
+      appendRetryButton($a("album-status"), () => pasteAlbumTrack(track));
   } else {
     setStatus((resp && resp.error) || "Couldn't fill Suno's fields.");
   }
