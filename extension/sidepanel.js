@@ -27,6 +27,7 @@ import {
   buildStyleOptions,
   riffStyle,
   mergeRiff,
+  testApiKey,
 } from "./generator.js";
 import { DEFAULT_MODEL } from "./constants.js";
 import {
@@ -36,6 +37,7 @@ import {
   deletePrompt,
   getSettings,
   setSettings,
+  checkApiKey,
   getUiState,
   saveUiState,
   addVibe,
@@ -48,6 +50,7 @@ import {
   toggleStar,
   deleteGeneration,
   clearGenerations,
+  uiStateForLoadedGeneration,
 } from "./gen-history.js";
 
 import {
@@ -191,6 +194,20 @@ async function renderLibrary() {
   });
 }
 
+// Show a failure next to the control that triggered it (the panel's existing
+// "Error: ..." status pattern). Creates the status element right after the
+// control row on first use, then reuses it.
+function showInlineError(anchor, statusClass, err) {
+  let status = anchor.nextElementSibling;
+  if (!status || !status.classList.contains(statusClass)) {
+    status = el("div", `settings-status ${statusClass}`);
+    status.setAttribute("aria-live", "polite");
+    anchor.after(status);
+  }
+  status.classList.add("is-error");
+  status.textContent = `Error: ${err.message}`;
+}
+
 function buildPromptCard(prompt) {
   const card = el("div", "prompt-card");
   card.dataset.id = prompt.id;
@@ -243,6 +260,13 @@ function buildPromptCard(prompt) {
   const copyBtn = el("button", "btn", "Copy");
   copyBtn.addEventListener("click", () => copyAndFlash(copyBtn, prompt.text));
 
+  const pasteStatus = el("div", "settings-status");
+  pasteStatus.setAttribute("aria-live", "polite");
+  const pasteBtn = el("button", "btn", "Paste → Suno");
+  pasteBtn.addEventListener("click", () =>
+    pasteVibeIntoSuno({ style: prompt.text }, pasteStatus),
+  );
+
   const editBtn = el("button", "btn", "Edit");
   editBtn.addEventListener("click", () => toggleEditForm(card, prompt));
 
@@ -250,9 +274,11 @@ function buildPromptCard(prompt) {
   delBtn.addEventListener("click", () => handleDelete(card, prompt.id));
 
   actions.appendChild(copyBtn);
+  actions.appendChild(pasteBtn);
   actions.appendChild(editBtn);
   actions.appendChild(delBtn);
   card.appendChild(actions);
+  card.appendChild(pasteStatus);
   return card;
 }
 
@@ -289,6 +315,7 @@ function toggleEditForm(card, prompt) {
       await renderLibrary();
     } catch (err) {
       console.error("[Suno] Edit failed:", err.message);
+      showInlineError(saveBtn, "edit-status", err);
     }
   });
   form.appendChild(saveBtn);
@@ -679,6 +706,11 @@ document.getElementById("build-save").addEventListener("click", async () => {
     document.querySelector('[data-tab="library"]').click();
   } catch (err) {
     console.error("[Suno] Save failed:", err.message);
+    showInlineError(
+      document.getElementById("build-save").closest(".btn-row"),
+      "build-save-status",
+      err,
+    );
   }
 });
 
@@ -768,7 +800,15 @@ document.getElementById("gen-submit").addEventListener("click", handleGenerate);
 async function handleGenerate() {
   const input = document.getElementById("gen-input").value.trim();
   if (!input) {
-    alert("Describe a vibe or artist first.");
+    const results = document.getElementById("gen-results");
+    results.textContent = "";
+    const warnEl = el("div", "warn red");
+    warnEl.appendChild(el("span", "ic", "✗"));
+    const msg = el("span");
+    msg.appendChild(txt("Describe a vibe or artist first."));
+    warnEl.appendChild(msg);
+    results.appendChild(warnEl);
+    results.classList.remove("hidden");
     return;
   }
   const subject = document.getElementById("gen-subject").value.trim();
@@ -965,6 +1005,7 @@ function buildStylePicker(styleOptions, styleSel, result, container) {
       }, 1400);
     } catch (err) {
       console.error("[Suno] Save failed:", err.message);
+      showInlineError(row, "save-status", err);
     }
   });
   row.appendChild(saveBtn);
@@ -1146,6 +1187,7 @@ function buildResultSection(
         }, 1400);
       } catch (err) {
         console.error("[Suno] Save failed:", err.message);
+        showInlineError(row, "save-status", err);
       }
     });
     row.appendChild(saveBtn);
@@ -1459,6 +1501,10 @@ function loadGeneration(entry) {
   const results = document.getElementById("gen-results");
   renderGenerateResults(results, entry.result);
   results.classList.remove("hidden");
+  // setMode already persisted the mode; this adds input/subject/result so the
+  // loaded entry survives a panel reopen.
+  uiState = uiStateForLoadedGeneration(uiState, entry);
+  persistUi();
 }
 
 document
@@ -1500,22 +1546,63 @@ document.getElementById("settings-save").addEventListener("click", async () => {
   const apiKey = document.getElementById("settings-apikey").value;
   const model = document.getElementById("settings-model").value;
   const status = document.getElementById("settings-status");
+  status.classList.remove("is-error");
 
   try {
     // setSettings never logs the key.
     await setSettings({ apiKey, model });
-    status.textContent = "Saved.";
+    // Advisory only — an odd-looking key is still saved.
+    const check = checkApiKey(apiKey);
+    status.textContent = check.level === "warn" ? check.message : "Saved.";
     // A saved key retires the first-run nudge immediately (no reload needed).
     if (apiKey.trim())
       document.getElementById("first-run-banner")?.classList.add("hidden");
-    setTimeout(() => {
-      status.textContent = "";
-    }, 2000);
+    setTimeout(
+      () => {
+        status.textContent = "";
+      },
+      check.level === "warn" ? 6000 : 2000,
+    );
   } catch (err) {
     status.textContent = `Error: ${err.message}`;
     console.error("[Suno] Settings save failed:", err.message);
   }
 });
+
+const TEST_KEY_MESSAGES = {
+  invalid: "Anthropic rejected this key.",
+  network: "Couldn't reach Anthropic.",
+};
+
+function testKeyMessage(outcome) {
+  if (outcome.ok) return "Key works.";
+  if (outcome.reason === "http")
+    return `Anthropic returned HTTP ${outcome.status}.`;
+  return TEST_KEY_MESSAGES[outcome.reason] || TEST_KEY_MESSAGES.network;
+}
+
+document
+  .getElementById("settings-test")
+  .addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    const status = document.getElementById("settings-status");
+    const apiKey = document.getElementById("settings-apikey").value.trim();
+    if (!apiKey) {
+      status.textContent = "Enter a key first.";
+      return;
+    }
+    btn.disabled = true;
+    status.classList.remove("is-error");
+    status.textContent = "Testing…";
+    try {
+      // The key is never logged or shown; only the plain-words outcome is.
+      const outcome = await testApiKey(apiKey);
+      status.classList.toggle("is-error", !outcome.ok);
+      status.textContent = testKeyMessage(outcome);
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
 // ---------------------------------------------------------------------------
 // Boot
