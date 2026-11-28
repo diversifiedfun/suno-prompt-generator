@@ -79,8 +79,13 @@ function setNativeValue(el, value) {
 // Suno's logged-out landing page has a mini-widget whose style box is
 // `tag-input-textarea`. Judge the matched ELEMENT, not which selector hit: the
 // widget can also be reached through the generic placeholder fallbacks.
+// An element inside the logged-in Create form is never the landing widget, even
+// if Suno reuses the same test id there.
 function isLandingWidget(el) {
-  return el.getAttribute("data-testid") === "tag-input-textarea";
+  return (
+    el.getAttribute("data-testid") === "tag-input-textarea" &&
+    !el.closest('[data-testid="create-form-styles-wrapper"]')
+  );
 }
 
 function sunoFillHandler(msg, _sender, sendResponse) {

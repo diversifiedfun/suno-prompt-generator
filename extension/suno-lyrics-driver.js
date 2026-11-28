@@ -294,7 +294,7 @@ export async function driveSunoLyrics(tabId, lyrics, api = chrome) {
       if (!notTooMuch)
         reasons.push(
           `left over from the previous paste (${got.length} chars present, ` +
-            `expected ${want.length}). In Suno's Create page, clear the ` +
+            `expected ${want.length}). On Suno's Create page, clear the ` +
             `Lyrics box, then paste again`,
         );
       if (!longEnough)
