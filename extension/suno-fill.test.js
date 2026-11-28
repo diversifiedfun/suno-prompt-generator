@@ -101,6 +101,34 @@ describe("suno-fill on the logged-in Create page (#6 regression guards)", () => 
     expect(resp.needsTrustedInput).toBe(true);
   });
 
+  // The landing-widget test id is not proof of the landing widget. If Suno
+  // reuses `tag-input-textarea` inside the logged-in Create form, the paste
+  // must still go through rather than tell a logged-in user to log in.
+  it("fills the Create-form style box even when it reuses the landing test id", async () => {
+    const wrapper = div({ "data-testid": "create-form-styles-wrapper" });
+    const style = inside(
+      wrapper,
+      textarea({
+        "data-testid": "tag-input-textarea",
+        placeholder: "Enter style of music",
+      }),
+    );
+    const editor = div({
+      class: "lyrics-editor-content",
+      contenteditable: "true",
+      role: "textbox",
+    });
+    const page = makePage("https://suno.com/create", [wrapper, style, editor]);
+
+    const { sendResponse, resp } = await send(loadSunoFill(page), MSG);
+
+    expect(sendResponse).toHaveBeenCalledTimes(1);
+    expect(resp.ok).toBe(true);
+    expect(resp.error).toBeUndefined();
+    expect(style.value).toBe(MSG.style);
+    expect(resp.filled).toContain("style");
+  });
+
   // Suno renamed test ids before. With the wrapper id gone and no landing
   // widget on the page, the generic placeholder fallback must still work.
   it("still succeeds through a generic fallback when test ids are renamed", async () => {
