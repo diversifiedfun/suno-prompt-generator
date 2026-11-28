@@ -6,6 +6,7 @@ import {
   collectPasteProblems,
   pasteProblemsMessage,
 } from "./suno-lyrics-driver.js";
+import { buildSetPastePayload } from "./paste-payload.js";
 import { GENRE_GROUPS } from "./knowledge.js";
 import {
   getPreset,
@@ -109,19 +110,60 @@ function renderSetGenreOptions() {
     sel.appendChild(og);
   }
   sel.appendChild(new Option("✏️ Custom genre…", "__custom__"));
+  const customRow = buildCustomGenreRow(sel);
   sel.addEventListener("change", () => {
     const v = sel.value;
     sel.value = "";
     if (!v) return;
     if (v === "__custom__") {
-      const custom = (prompt("Type a genre:") || "").trim();
-      if (custom) setGenres.add(custom);
-    } else {
-      setGenres.add(v);
+      customRow.classList.remove("hidden");
+      customRow.querySelector("input").focus();
+      return;
     }
-    renderSetGenreChips();
-    persistDraft();
+    addSetGenre(v);
   });
+}
+
+function addSetGenre(genre) {
+  setGenres.add(genre);
+  renderSetGenreChips();
+  persistDraft();
+}
+
+// Inline "type your own genre" row, inserted after the genre select (replaces a
+// native prompt() dialog, which closes the side panel's focus). Hidden until
+// "Custom genre…" is chosen; Enter or Add commits a non-empty trimmed value.
+function buildCustomGenreRow(sel) {
+  const existing = $set("set-genre-custom-row");
+  if (existing) existing.remove();
+  const row = el("div", "btn-row hidden");
+  row.id = "set-genre-custom-row";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.id = "set-genre-custom";
+  input.className = "genre-filter";
+  input.placeholder = "Type your own genre…";
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Custom genre");
+  const add = el("button", "btn", "Add");
+  add.type = "button";
+  const commit = () => {
+    const value = input.value.trim();
+    if (!value) return;
+    addSetGenre(value);
+    input.value = "";
+    row.classList.add("hidden");
+    sel.value = "";
+  };
+  add.addEventListener("click", commit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    commit();
+  });
+  row.append(input, add);
+  sel.after(row);
+  return row;
 }
 
 // Occasion cards in two labeled groups; each card is one preset.
@@ -1204,12 +1246,7 @@ async function pasteIntoSuno(track, index) {
     return;
   }
   const tabId = tabs[0].id;
-  const payload = {
-    type: "suno-fill",
-    title: track.title || "",
-    style: track.style,
-    lyrics: track.lyrics || track.structure,
-  };
+  const payload = buildSetPastePayload(track);
   let resp;
   try {
     resp = await chrome.tabs.sendMessage(tabId, payload);
